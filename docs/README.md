@@ -7,4 +7,7 @@
 | [open-source-reference.md](./open-source-reference.md) | 同类开源调研长文（证据与出处；开干前对照） |
 | [custom-model-plan.md](./custom-model-plan.md) | 自制 Live2D / 发行模型路线 |
 
+仓库根 `AGENT_HANDBOOK.md` 是**写给 AI agent 的操作红线手册**（硬规则 / 文件地图 / 模型表 /
+命令预期输出 / 失败解读）；更细的历史踩坑在工作区 `.workbuddy/memory/ARCHIVE-details.md`。
+
 发版说明见仓库根目录 `release-notes-v*.md`；流程见根 `README.md`「发布新版本」。

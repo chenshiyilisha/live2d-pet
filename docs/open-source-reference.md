@@ -4140,3 +4140,102 @@ Ollama 与本地 embedder 不报 → 记 **"n/a"，绝不当成 0% miss 拉低�
 `Status: superseded`（诚实标注过时设计、只留推理过程），可作我们文档维护的样板。
 
 **边界**：Amika 资产 / 渲染栈一行未碰；OpenAmika 代码一行未抄；只借纪律与本轮已落地的脱敏护栏。
+
+---
+
+## 第 32 轮：`shinshin86/mesh-avatar-studio`（2026-12-22，MIT · 可代码级借鉴）
+
+### 32.0 一手事实
+- 仓库：`shinshin86/mesh-avatar-studio`，HEAD `239565b3b81d4d28ef4f25e720e54d01cdd2d946`（2026-12-20），
+  2735★ / 299 forks，default branch `main`，描述「Turn one illustration into an animated 2D mesh avatar
+  with a coding agent and a local editor」。
+- 🔴 **许可实证**：`LICENSE` 原文第一行 `MIT License`，`Copyright (c) 2026 Yuki Shindo`；
+  与 API `spdx_id=MIT` 一致。⇒ **代码可代码级借鉴**（保留版权声明），与 AGPL / NOASSERTION 那批只借思想不同。
+  注意仓库内 `samples/miko-qipao/MIKO_ASSET_TERMS.md` 与 `vendor/mediapipe/LICENSE` 是**素材/第三方**条款，
+  代码 MIT 不覆盖它们。
+- 形态：TS/WebGL 2D 网格变形 runtime（`packages/runtime`）+ 本地可视化 rig 编辑器（`src/editor/`）
+  + Rust/wgpu 原生实现（`native/`，实验性）+ 给 coding agent 的完整流水线（`skills/create-avatar/SKILL.md`、
+  `docs/agent-guide.md`、33 个 `tools/*`）+ 单文件 `.mavatar` 归档 + 浏览器面捕/OBS 直播页。
+- 本轮一手依据：完整 recursive git tree + 核心 33 个文本文件逐行读（含 `AGENTS.md`、
+  `skills/create-avatar/SKILL.md`、`docs/{agent-guide,quality,format,rig-mapping}.md`、
+  `tools/{vision-check,grid,overlay,render-poses,doctor,validate-rig,validate-avatar,quality,quality-metrics}.{py,mjs}`、
+  `packages/runtime/src/rig/validate.ts`、`native/README.md`、`native/conformance/sync-motion-data.mjs`）。
+
+### 32.1 真正值得借的四条
+
+1. 🔴 **视觉坐标能力前置门禁 +「每步检查 + 三轮上限 + 不看图不许报成功」**（已落地，见 §32.4）。
+   - `tools/vision-check.py:19-87`：随机生成 12 个编号标记（间距 >140px），agent 读 `check.png` 写坐标，
+     `score` 判 `median <= 4 px && max <= 10 px`；**答案写进 `.key.json` 但不许读**；不过就停并告知用户
+     「这个模型读坐标可能不准，后续大部分要手改」。`docs/agent-guide.md:32-42`。
+   - `docs/agent-guide.md:75-118, 132-157, 358-363`：每个部件先画**放大网格**（全图 50px，眼睛 5px），
+     禁止从全图目测；`tools/overlay.py` 把 rig 叠回源图逐项复核（眼 `opening` 误差 ≤2px、睫毛全在 `roi` 内、
+     发丝不落皮肤/背景）；`tools/render-poses.mjs` 渲染固定姿态（rest / 闭眼 / 张嘴 / ±30°转头 / ±15°倾斜 /
+     表情 / 甩发）并看 contact sheet + 眼嘴放大裁切；**三轮上限**，仍不过就停下如实报告残余缺陷；
+     「Not acceptable」明列「未经放大网格估坐标」「跳过 overlay/pose 检查或没看图就报成功」。
+   - 🔴 对症我们：`custom-live2d-pipeline` 的 bbox/keep 表、layout manifest 全靠 agent 读坐标；
+     我们出过「模型黑」和「只剩头顶一撮毛」两次靠真机截图推翻推断的翻案
+     （`docs/enhancement-backlog.md` 2026-10-31 两条），缺的正是这道**先测读数、后由图定案**的门禁。
+
+2. **定量形变体检 + 确定性报告 + 基线回归**（借形态，不引引擎）。
+   - `docs/quality.md` + `tools/quality-metrics.mjs` + `tools/quality.mjs`：7px 网格覆盖全图，
+     20+ 固定姿态与 16 组极值姿态（头 X±30° / Y±15° / Z±15° / 身 Z±10° 全组合），
+     量 `flipped`（三角形翻面）、`areaRatio`、`anisotropy`、`stretch`、`maxDisplacement`
+     与最差三角形位置；时间维量 `vertexJitter` p99 / `reversals`/秒，并区分「场景切换 ±3 帧」伪影。
+     报告**去掉时间戳和绝对路径**，同 rig + 同 seed 字节一致；`tests/motion-trace.test.ts`
+     把每秒参数/物理采样锁进基线（参数 1e-6 精确、物理 ±1e-6 容差），新 key 允许但不放宽旧 key。
+   - → 我们 `verify-*` 是断言式、偏功能；「几何退化定量指标 + 同种子确定性报告」可作为将来
+     自研 Cubism 模型形变回归的升级形态，当前不引它的引擎和报告器。
+
+3. 🔴 **字段语义 ↔ 消费点映射表 + draft/complete 两档 schema + 跨字段几何不变量**。
+   - `docs/rig-mapping.md:1-37` 逐字段给出「rig 字段 → 哪个源码消费点」，并注明「只定义无消费 = 元数据」；
+     直接对应我们用户立规里的「字段语义先查消费点」，但人家把它写成了仓库内常查表。
+   - `packages/runtime/src/rig/validate.ts:57-188`：draft 允许缺 `eyes[*].x0/x1/top/bot`（层构建器算），
+     complete 必须全；除类型/区间外还校验跨字段不变量（`band` 起点<终点、`top<=bot`、
+     `split` y 严格递增、关节 y 顺序、cloth 名唯一且 `parent` 必须指向更早条目），
+     并用 `clothGrid()` 试算捕获退化网格。
+   - → 借到我们 `custom-model-plan.md` / `custom-live2d-pipeline` 的 manifest 字段表与
+     `check-export.js` 的跨文件断言（已覆盖 moc3 头 / HitAreas / exp3 路径；几何不变量按后续自研模型增量补）。
+
+4. **运行时兼容性纪律**：`AGENTS.md:24-34` —— 新 avatar 特征一律做成**可选数据**（新精灵名/可选 rig 字段），
+   无该数据的旧 avatar 渲染必须**与从前逐字节一致**（数值形变回归 0 px，物理浮点容差）；
+   旧 runtime 忽略不认识的字段与精灵名，所以**只新增、不改既有字段语义与格式**；
+   公开 API 只加可选参数或新方法，breaking（`major`）先问人；changeset 只针对 `packages/` 变更。
+   → 与我们「新增能力一律配置开关 + 默认关」「规矩 9 单一真相」同构，但把**向后兼容**
+   写成了可执行判据，值得进手册。
+
+### 32.2 记档印证（已有 / 不追）
+- `skills/create-avatar/SKILL.md`：开工**一次性问清**（是否允许把图送图像生成、模型能力声明），
+  每步把「已完成 / 下一步 / 仍有问题」写进 `projects/<name>/HANDOVER.md` 供断点续做，
+  `npm run doctor` 逐工具报「缺什么、影响什么、怎么装」；`AGENTS.md:9-10` 要求翻译同改、
+  视觉检查后再报成功。
+- `tools/doctor.mjs`：区分「编辑器能跑」与「建 avatar 才需要」两档，并把 free-threaded Python
+  导致 OpenCV 无轮子的具体失败形态写进诊断文案。
+- `docs/format.md:257-309`：`avatar.json` 的 `license` 字段明确「runtime 的 MIT 不授予素材权利」；
+  ZIP 路径安全（禁绝对路径 / `..` / 反斜杠、条目 ≤200、单条 ≤64MB）；`validateAvatarFiles()`
+  纯函数化（字节 map 入、零 IO/网络、不改输入）。
+- `native/conformance/sync-motion-data.mjs --check` 与 `native/conformance/compare-pixels.mjs`：
+  JS runtime 与 Rust core 共享关键帧/表情数据以字节比对防漂移，像素级一致性回归。
+- 面捕/OBS：`src/live/` 摄像头与麦克风留在本机，只把数值运动送到流视图；与我们隐私口径一致，不追直播栈。
+
+### 32.3 不借的边界
+- **不引第二套渲染栈**：它的 WebGL 2D mesh 变形 + Rust/wgpu 原生壳与我们的
+  Electron + `pixi-live2d-display/cubism4` 是两条路线；`docs/tauri-migration.md` 暂缓状态不变，
+  当前发版主线仍是 Live2D。**只把它的 agent 流水线纪律与工程判据拿来加固自制模型链路**
+  （也就是我们「除了 Live2D / 3D 之外的方向探索」里，最成熟的非 Live2D 2D 样本）。
+- 不搬 MediaPipe 面捕、OBS 直播、服装/腿/臂物理求解器、`.mavatar` 格式实现；
+  `vendor/mediapipe` 与 `samples/miko-qipao` 的第三方条款另算，不在 MIT 代码授权内。
+
+### 32.4 落地记录（2026-12-22）
+1. **视觉坐标自检** → 新增 `custom-live2d-pipeline/scripts/vision-check.js`
+   （零依赖 Node 22 实现，形态/判据按 MIT 代码级借鉴并署名 `Copyright (c) 2026 Yuki Shindo`）：
+   `make` 生成 1000×1000 的 12 标记标定图 + 隐藏 `.key.json`，`score` 判
+   `median <= 4 px && max <= 10 px`，`--self-test` 10 项全过（含整体偏 6px / 单点偏 20px /
+   缺键 / 非有限值 / 重复 make 五条负对照）。
+2. **流程门禁** → `custom-live2d-pipeline/SKILL.md`（`.codebuddy/skills/` 与 `.workbuddy/skills/`
+   两处镜像同步）：开工前第 5 步插入视觉自检、拆层强制放大网格 + manifest 叠加复核、
+   导出后固定姿态 review（最多三轮、不许没看图就报成功）、红线补坐标与字段消费点两条。
+3. **手册纪律** → `AGENT_HANDBOOK.md` 新增第 11 条（视觉坐标/渲染复核 + 可选数据向后兼容）
+   与对应命令/失败解读条目。
+
+**未越界**：渲染栈、Live2D 模型档案、托盘开关、发版产物一行未动；未引入 `mesh-avatar-studio`
+的任何素材、二进制或运行时依赖。

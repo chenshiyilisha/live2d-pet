@@ -1,12 +1,13 @@
 # AGENT_HANDBOOK.md — 给 AI agent 的操作手册
 
 这份文件**写给 AI agent，不是写给用户**。人的决定优先于这里的任何推断。
-借鉴 OpenAmika 的 `README_IF_YOU_ARE_AI_AGENT.md`（代码 MIT，手册思想层借鉴、正文全部重写），
+借鉴 OpenAmika 的 `README_IF_YOU_ARE_AI_AGENT.md` 与 mesh-avatar-studio 的 `AGENTS.md`
+（两者代码 MIT，手册思想层借鉴、正文全部重写；见 `docs/open-source-reference.md` §31 / §32），
 把散在项目规则 / ARCHIVE / README 里的边界集中到一处，让 agent 在执行前就能查到。
 
 本仓库的代码许可见 `LICENSE`（MIT）；**素材、角色、第三方依赖各有自己的许可，不属于这份 MIT**。
 
-## 0. Hard rules（动手前先读，十条没有例外）
+## 0. Hard rules（动手前先读，十一条没有例外）
 
 1. **人是决策者**。发版、推送、创建 Release、删/改共享资源、对外发消息、公开频道、允许谁能接触她
    —— 一律先问人。agent 不替人决定谁能接触这台桌宠，也不替人缩短/改写 `never_say` 之类的拒绝边界。
@@ -29,6 +30,11 @@
    "用户亲手拖过" = 明确指定，不要自作主张回位。
 10. **不编造**。事实、数值、阈值、API、硬件行为先查一手资料；查不到就写"证据不足 / UNVERIFIED"，
     并标注哪些是待现场标定的工程初值。
+11. **自制模型先测读数、再由图定案**（借自 mesh-avatar-studio §32.1）：坐标必须从放大网格读，
+    不许从整图目测；开工前跑 `custom-live2d-pipeline/scripts/vision-check.js`（median ≤4px、
+    max ≤10px，不过就停）；导出后必须看固定姿态真机渲染图，三轮不过就如实报残余缺陷，
+    **没看过渲染图不许报成功**。新能力/新字段做成可选数据，**旧配置、旧模型无该数据时
+    行为必须与从前逐字节一致**，只新增不改既有字段语义（规矩 9）。
 
 ## 1. 环境与常用命令
 
@@ -97,6 +103,7 @@ node_modules/electron/dist/electron.exe . --user-data-dir=<临时目录>
 | 重打 `models.zip` | `node tools/make-models-zip.js <输出>` | 自检行含"无越权分发 ✓，无禁止分发素材 ✓" |
 | 用户报障 | `node tools/diagnose.js` | 输出 zip 路径；包内 `config.json` 必须已脱敏 |
 | 验证套件真的跑了 | `node debug/verify-suite-guard.js` | 覆盖表无遗漏、纯 Node 档 exit 0 |
+| 自制模型视觉坐标自检 | `node <custom-live2d-pipeline>/scripts/vision-check.js --self-test` | 10 项全过（含 5 条负对照）；真跑 `make` + `score` 需 median ≤4px 且 max ≤10px |
 
 **任何一步出现"绿得可疑"，先做负对照再信。**
 
@@ -113,6 +120,7 @@ node_modules/electron/dist/electron.exe . --user-data-dir=<临时目录>
 | 模型能点但挂不上 / 反之 | 启用/退役两处没同改：profile 的 `retired` + `APPEARANCE_MODELS` |
 | verify 打印了 ❌ 却说通过 | `ok/no` 只打印没计数；判绿必须看 exit code |
 | 某个 verify 名字对但一直没报错 | 它可能是驱动不是断言（`verify-name-e2e.js` 零断言）；跑 `debug/verify-suite-guard.js --quick` 看归类 |
+| 自制模型拆层空 / 绑骨错位 / 渲染发黑 | 先跑视觉坐标自检与放大网格复核，再看真机固定姿态图；**不要靠推断换纹理/滤镜** |
 
 ## 6. 边界（agent 不许越过的线）
 

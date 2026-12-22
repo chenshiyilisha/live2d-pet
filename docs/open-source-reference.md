@@ -3912,3 +3912,231 @@ xsai（LLM 统一 provider，他们自研）、unspeech（ASR/TTS 统一代理�
 **本轮实际落地只有一件事**：`5f8f8fc` 修 boot 崩溃（真机 probe 发现，Node verify 抓不到）。这再次验证规矩：真机采样不可省，Node 单测覆盖不到 boot 编排。
 
 **后续（2026-11-19 当日）**：用户拍板 **whalegirl 代码保留归档、但不使用**，已按 deepfish 同型机制退役（`retired: true` + `APPEARANCE_MODELS` 摘除 + 存量配置回落 hiyori），详见 `docs/custom-model-plan.md` §12.9。故本节「对症 whalegirl」的历史表述全部作废 —— 不要再拿一个已退役的模型当需求依据。
+
+---
+
+# 29. 六个 AI 伴侣 / 数字人仓库借鉴评估（2026-12-17，第 29 轮）
+
+> 用户给出 6 个 GitHub URL，问「有没有值得借鉴参考的」。本轮**只评估不改码**。
+> 许可一律读 `LICENSE` 原文首行，不信 README 自述 / GitHub badge（规矩 29）。
+> 本项目自身：MIT（`package.json` `"license": "MIT"`）。airi / Open-LLM-VTuber 已在 §12.2 / §12.3 / §28 深挖，本轮只记增量。
+
+## 29.1 逐仓库裁定
+
+| 仓库 | 许可原文（一手） | 裁定 |
+|---|---|---|
+| `GY19A/jev-stage` | MIT, Copyright (c) 2026 GY19A；VRM/VRMA 资产另计 | ⭐ **本轮最大收获**：借设计思想，不搬代码 |
+| `moeru-ai/airi` | MIT, Copyright (c) 2024-PRESENT Neko Ayaka | 已深挖，本轮仅确认活跃（最新提交 2026-12-16），**无新增可借点** |
+| `Open-LLM-VTuber/Open-LLM-VTuber` | MIT, Copyright (c) 2025 Yi-Ting Chiu；Live2D 样本模型另许可 | 旧结论仍有效；**新信号：v2.0 完全重写、v1 停收 feature PR** |
+| `xszyou/Fay` | 🔴 **GPL-3.0 全文**："GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007" | 只借 UX/设计，**代码绝不碰**；README「完全开源，商用免责」与 GPL copyleft 冲突 |
+| `lipku/LiveTalking` | Apache-2.0, Copyright [livetalking@lipku] | 视频帧口型路线（wav2lip/musetalk），与 Live2D 参数驱动不同路；借两点思路 |
+| `duixcom/Duix-Mobile` | 🔴 **自研 Community License**：>1000 MAU 须单独申请授权 + 强制 "Powered by Duix.com" + 模型名前缀 | 不碰代码；只记「端侧 <120ms（骁龙 8 Gen 2 口径）」产品方向 |
+
+## 29.2 jev-stage 的三个可移植设计思想（重点）
+
+1. **枚举化决策 + calibrated probability 做自主门控**：一次前向返回 `choice` + `confidence` + `probabilities`（真分布），页面按 enum 分支，170–300ms，无文本生成、无 JSON 解析。→ 对 `proactive` 的「什么时候值得开口」：可借「置信度阈值决定自主行动 vs 闭嘴」的门控形态；**不可搬其付费 API 依赖**（TypeSafe + CORS 代理，与我们「本地优先、无额外 API Key」冲突），置信度须用本地可算来源。
+2. **`criteria` 用自然语言描述「何时适用」而非裸标签名**：`{ excited: "celebration, hype, invitations to play" }`，边界消息上比单个 class 名准。→ 零成本用到 `[emo:xxx]` 注入 / W48 决策 AI 的 prompt（规矩 22 的注入链不动）。
+3. **资产 provenance 纪律**：CC0 VRM 仍用 SHA-256 对比上游下载验来源；`allowRedistribution: false` / `modification: prohibited` / `commercialUsage: "corporation"` 是**独立权限位**，商业使用权 ≠ 再分发权；Mixamo FBX→VRMA 不改变许可。→ 与规矩 29、hiyori 官方素材红线同构，可直接引为佐证材料。
+
+另两条同构佐证：reaction 播时 **token guard 防过期 idle timer 抢回舞台**（= 规矩 16 代际令牌 + 规矩 18 cancelMoveAnim/cancelAutoMotion 粒度）；手动预览**明确标注 no AI、不虚构 decision/confidence/latency**（= 规矩 28 负对照 / 规矩 30 注释跟实际值走）。
+
+## 29.3 其余四家的可借增量
+
+- **Open-LLM-VTuber**：① 可继承的 Agent 接口（换 HumeAI EVI / OpenAI Her / Mem0）→ 对照 W48 决策 AI 的 provider 抽象；② v2.0 推翻重写 = 头部项目也在反思架构，我们模块化路线（provider 化、逐段合并配置）方向得到侧面印证；③ 旧档案「内心 OS 展示」仍在（我们 drain 剥 `[think:]` 丢弃）。
+- **Fay**（只借形不借码）：基于**日程**的主动对话（我们是 idle 边界 + info-gain，属事件驱动，日程驱动是互补维度）、意图接口 / `qa.csv` 配置化语音指令、MCP 工具管理（我们 MCP 默认关）。⚠️ GPL-3.0 强 copyleft，任何代码级复制都会污染我们 MIT 许可。
+- **LiveTalking**：不说话时播自定义视频 = 我们静默期漫步的同型思路；`registry.py` 去中心化注册 = provider 化对照。衍生视频需带水印的声明要注意。
+- **Duix**：端侧无云端依赖、流式 + barge-in、voice start/end 回调——产品方向印证，许可红线不碰实现。
+
+**一句话**：真正的新东西只有 jev-stage 一家（且是思想不是代码）；airi / OLv 已知，Fay / Duix 是许可红线，LiveTalking 路线不合。
+
+## 29.4 落地记录（2026-12-17，用户拍板「② ③ 落地」）
+
+### ② criteria 写进表情协议 ✅
+- `src/main/config.js` 新增 `EMOTION_TAG_CRITERIA`（8 情绪各一句"何时适用"），`PERSONA_PARTS` 的 emotion.def 逐条拼进默认 system prompt；`EMOTION_TAGS` 那行**保持单行原样**（verify-rename/tray-dump 按 `^const NAME = .*;$` 切片，改多行沙箱就找不到）。
+- 两个 vm 脚本补切新常量：`debug/verify-rename.js` 加 `sliceObj()` + `[H]` 段五项断言（键集一致 / 非空中文 / 引导语 / 真拼进 prompt / 无 undefined）；`debug/tray-dump.js` 用现成 `sliceObjConst` 补切（同 skinLabel 坑）。
+- 验证：verify-rename 59/0、tray-dump exit 0、verify-line-pools 全过；负对照删一条 criteria → `[H]` 立刻红、exit 1。
+
+### ③ provenance 纪律 ✅（并顺手堵住一个真泄漏风险）
+- `tools/make-models-zip.js` 加**再分发白名单**（默认拒绝）：只收 hiyori/whale；deepfish（素材禁止二次分发）/ selfmade（未发布）即使本地有也不进 `models.zip`。打包自检加白名单断言。
+- 🔴 **负对照挖出真 bug**：一开始只用 `outOfWhitelist` 判越权；把 deepfish 误加进白名单后断言全绿、exit 0，而 zip 涨到 66MB 把禁止分发素材收了进去。修法是加一条**独立硬禁止清单** `FORBIDDEN`（不读白名单）。重跑：正常绿、误加 deepfish 红 exit 1。这就是规矩 28「只见过绿色不是证据」的又一个活例。
+- **README** 加「素材权限位与分发白名单」小节：三权限位表（可用/可商用/可改/可再分发，互不推导）+ 白名单执行说明 + SHA-256 验源与"格式转换不改变授权"声明。
+- ⚠️ 当前 `dist/models.zip` 是旧包（4.2MB，只含 hiyori+whale，干净），本轮未覆盖它；改动在打包脚本，下次 `pnpm run models` 生效。
+
+**未碰**：deepfish 当前 `retired: true`（以档案字段为准），本轮既没改它的启用状态，也不在文档里对状态下结论；它的代码/素材一律未动。
+
+## 30. shinshin86/mesh-avatar-studio（2026-12-17，第 30 轮，只评估）
+
+> https://github.com/shinshin86/mesh-avatar-studio · 主体 **MIT**（LICENSE 首行 `Copyright (c) 2026 Yuki Shindo`）· 三语 README（日/中/英）
+> 定位：**一张插画 → 可动 2D 网格头像**：会眨眼、说话、转头、呼吸、甩发。coding agent（Claude Code / Codex）备好头像，
+> 本地编辑器拖拽微调 + 实时预览。最新提交 2026-12-16（仍在活跃）。
+> ⚠️ **不是对话/VTuber 竞品**，是**自制头像工具链**——恰好命中我们 `custom-model-plan.md` 降档后的「全 AI 链路」。
+
+### 30.1 渲染路线：接不了（记档，不追）
+- 自有格式 **`mesh-avatar` v1**：`avatar.json` manifest + `rig.json`（**源图坐标**描述变形）+ `built/` PNG 图层 + `.mavatar`（stored ZIP）。
+  明确**不是 Cubism / .moc3 / .model3.json**。我们是 `@naari3/pixi-live2d-display/cubism5`，格式不通用，runtime 接不了。
+- 实验性 Rust runtime + 透明 macOS 桌宠 + MediaPipe 面部/身体追踪（Apache-2.0，默认关）——都不是我们的栈与定位。
+- 结论：**不追它的渲染，也不用它替换 psd2live**（我们已跑通 Cubism 5 PoC，见 custom-model-plan §12）。
+
+### 30.2 值得借的四条（思想/纪律层）
+
+1. 🔴 **把工作流固化成 SKILL.md 让 agent 执行**（最契合用户偏好）：`skills/create-avatar/SKILL.md` 有标准 frontmatter
+   （`name` / `description` 写明触发场景与"何时用/何时不用"），正文 6 步（开头一次性问清 → 环境检查 `npm run doctor`
+   → 按 `docs/agent-guide.md` 建头像并写 HANDOVER.md → `pack-avatar` 导出 → 私有页展示 → 报告遗留问题），
+   细节放 `docs/`（agent-guide / rig-fields / format / reference）——**正是「SKILL.md 精简 + references 展开」的 Agent Skills 规范形态**，
+   与我们 `personal-agent` 技能同构。对我们：自制模型链路（W35 全 AI PoC）将来可照此固化成一个 skill。
+2. **可选 sprite 缺失即降级，不要求整套**：`format.md` 原文 "Sprites are optional individually; readers must not require a complete set"、
+   "When an optional drawing is missing, the runtime uses the existing eye or mouth behavior"。
+   → 与我们降档后的 `emotionAlias` 未知情绪回退、`mouthOpenMax` 夹幅度是同款"容错不要求全档"哲学，互相印证。
+3. **验证器只验结构、不替用户判质量**：`validateAvatarFiles()` 查 schema/版本/矩形边界/元数据一致，
+   明说 "does not judge artwork or animation quality… Review the rendered avatar after validation"。
+   → 同规矩 28「行为测不出的加断言、但别把断言当质量证明」，也与我们 verify 套件 + 真机 probe 的分工一致。
+4. **素材条款的独立权限位**（再次印证刚落地的 ③）：样本 Miko 可商用、可改、**可随作品整体再分发，但禁单独再分发/素材合集**
+   （`MIKO_ASSET_TERMS.md` 原文 "redistributed as an integral part of software… Standalone redistribution, asset collections… prohibited"）。
+   → 与 hiyori「禁改设计」、deepfish「禁二次分发」是第三种组合；进一步坐实"商用权/改版权/分发权互不推导"。
+   ⚠️ 我们**不引入 Miko 素材**（只借条款写法）。
+
+### 30.3 一句话
+不是竞品、不是渲染替换；真正值钱的是**「agent 做粗活 + Skill 固化工作流 + 本地人工微调」这套范式**，
+以及"可选件缺失降级 / 验证不替用户判质量 / 素材权限位独立"三条纪律。可与 §29.4 已落地的 ③ provenance 对照阅读。
+
+---
+
+## 31. OpenAmika（2026-12-18 查，一手：README + LICENSE + agent 手册 + 源码）
+
+仓库 `zeekk0/OpenAmika`。GitHub API 一手：**876★ / 123 fork**，created `2026-11-03`、
+pushed `2026-12-13`，main 分支，Python，`license.spdx_id = NOASSERTION`；README 提到 v1.1.0（2026-11-09）。
+定位原文："Amika is a Live2D anime girl who talks with you by voice and text in real time, remembers you,
+and lives with you in your city." 与 2D 桌宠同赛道，但**架构是 Python 多进程栈**，与我们 Electron 不同。
+
+### 31.1 许可（读了 LICENSE 全文，不信 spdx_id / badge）
+- 代码 **MIT License, Copyright (c) 2026 MekaHime Inc.**（LICENSE 原文首行）——这又是一次
+  "GitHub `spdx_id=NOASSERTION` 但原文就是 MIT"的活例（规矩 29：抄第三方先验许可，读全文第一行）。
+- 🔴 **"Amika herself is not MIT."** 角色 / 美术 / 声音 / Live2D 模型 / 纸娃娃是 MekaHime Inc. 的
+  **personal-use license**：个人使用、18+、禁再分发 / 重托管 / 拿去训练其它模型；
+  creator rules 允许社交平台收益（需可见署名）与 ≤US$1,000 周边。**我们不引入任何 Amika 资产**。
+- 依赖：`ui/vendor/live2dcubismcore.min.js` = Live2D 专有（同我们红线）；
+  `pixi-live2d-display 0.4.0` 是 **Cubism 4 / PixiJS 6** 老栈（我们是 cubism5 / Pixi8）→ 渲染无可借。
+  Hermes Agent = MIT、**nanoMuse = GPL-3.0-or-later**（若将来接 helper 须注意，我们 MCP 默认关）。
+- 技术栈原文："Built on SenseVoice, GPT-SoVITS, bge-m3, Qwen3-VL, pixi-live2d-display with the Live2D
+  Cubism SDK, OpenRouter, Ollama and the Model Context Protocol." —— SenseVoice / GPT-SoVITS 我们早已调研
+  （见 §11 / §17 附近：ASR 一体模型；TTS 因体积显存判不合适，我们用 WinRT + 系统音色），**无增量**。
+
+### 31.2 真正值得借的四条（思想 / 纪律层，代码一行不抄）
+
+1. 🔴 **`README_IF_YOU_ARE_AI_AGENT.md`：仓库内的 agent 操作手册**。9 条 Hard rules 开头，然后
+   进程/端口表（默认端口 + "read `settings.json`, never assume the default"）、repository map、
+   模型表（来源 + pinned revision + SHA-256）、step-by-step 预期输出、失败解读。
+   最硬的三句："Her assets are not yours to share." / "The license is the person's decision."
+   / "IoT needs the person's acceptance, never yours." 还有 "Never print" secrets、"Who can reach her is
+   the person's decision"（不许 agent 代填 allow-list / 公开频道 / 缩短 `never_say`）。
+   → 与我们「外部副作用先确认意图」「不向日志暴露凭据」「打扰类默认关」同构，但**颗粒度更可执行**。
+   我们项目有项目规则 + ARCHIVE-details.md，却没有一份"专门给 agent 看的操作红线手册"——值得补一份。
+2. 🔴 **契约副本 parity test + 模板词表自检**：`brain/po_contract.py` 在 brain 与 speech 两侧各一份，
+   `tests/test_shipped_copies.py` 断言字节相等；同一模块提供 `--check-templates DIR`
+   校验 prompt 模板里的情绪词表与代码常量 `EMOTION_SETS` 完全一致（多 / 少都报错）、`--vocab` 导出词表。
+   → 与我们刚落地的 ② criteria（`EMOTION_TAGS` 单行切片 + 两个 vm 沙箱补切，漏切就全红）**同题**：
+   它把"重复定义必须相等"做成了自动断言，而不是靠人记得补切。值得升级为 W 项。
+3. 🔴 **CI 过滤器的静默跳过陷阱**：CI 跑 `pytest -k "not live"`，而 pytest 的 `-k` 匹配**子串**，
+   普通测试只要名字里含 `delivery` / `lives_in` 就**静默不跑**。它用 `tests/test_ci_filter.py` 用 AST 扫所有
+   test 名并断言；更妙的是 `WORD = "li" + "ve"` 拼两段，让这个守卫文件自己不命中自己的规则（自指规避）。
+   → 我们虽不是 pytest，但"过滤 / 跳过导致测试静默不执行"是同构风险，归入规矩 28：
+   **"只见过绿色的断言不是证据"的新变种——连跑没跑都要验**。
+4. **一键诊断包**：`launch.py --check`（不启动进程，端口状态）与 `--diagnose`（不启动进程，
+   写 `logs/diagnose-*.zip`：启动检查 + 日志尾 + **去掉密钥的 settings** + 版本 + 磁盘剩余 + GPU 内存）。
+   → 我们有 `PET_*` 与一堆 verify，但没有统一"用户报问题一键打包"的形态，值得借。
+
+### 31.3 记档印证（已有 / 不追）
+- **69 emotion keys** = 5 registers（polite/casual/serious/intimate/whisper）× 情绪 → `register_emotion`
+  （如 `casual_neutral` 为默认回退）；别名表含**拼写容错**（`embarrased→embarrassed`、`suprise→surprise`）。
+  它这 69 是 **TTS 音色 key**，我们 8 个是 `[emo:]` 渲染协议标签，层级不同不能直接套；
+  但"情绪 × 语气 register 正交 + 默认回退 + 拼写容错别名"这个**设计形态**可供我们 criteria 参考。
+- `我说：` / `我心想：` 深层/表层输出契约 + `【想想】`/`【接着说】` 控制标记、speech/thought 分离
+  → 与我们 `createStreamFilter` 三级清洗 + `[emo:]` 协议同题，实现不同，不搬。
+- 摄像头先由本地小模型（Qwen3-VL）描述、只把描述送 LLM → 与我们 G23「看一眼屏幕」同构。
+  "Skip what she just said" 默认开 = 我们 `repetition-guard.js`；主动三档 / 平台默认关 = 规矩 14。
+- 桌面宠物用 WebView2 / Qt6 WebEngine 透明置顶窗 —— 我们 Electron 已实现，形态同构不追。
+
+### 31.4 一句话
+不是"又一个对话竞品"；真正值钱的是**把 agent 边界写成仓库内可执行手册**，以及
+**契约副本 parity test / CI 过滤静默跳过 / 一键诊断包**三个工程纪律。资产与渲染栈一律不碰。
+本轮评估时只评估；**2026-12-18 用户拍板"把能借鉴的都借鉴进来"后四条已全部落地**，见 §31.5。
+
+### 31.5 落地记录（2026-12-18，思想层借鉴，代码/资产均未抄）
+
+1. **① agent 手册** → 新增仓库根 `AGENT_HANDBOOK.md`：10 条 hard rules（外部副作用先问人 /
+   不新增 API Key / 凭据不落盘 / 素材不是我们的 / 许可读 LICENSE 原文 / 只跑当前源码 /
+   判绿看 exit code / 配置走 patchConfig / 自动动作不落盘窗口位置 / 不编造）、
+   仓库地图、模型表、命令预期输出、失败解读、agent 边界。
+   🔴 **没有 pinned revision / SHA-256 台账是事实（证据不足）**，手册如实写明，不编数字。
+2. **② 契约 parity** → 新增 `debug/verify-contract-parity.js`：
+   `LIMITS.scale ↔ SCALE_MIN/MAX`（此前只有注释写"必须一致"，零断言）、
+   `DEFAULT_CONFIG.llm ↔ LLM_TIMEOUT`、criteria 键集与八条判据逐条进 prompt、
+   沙箱切片 parity、名字区间单一真相。
+   负对照：改 `SCALE_MAX` 或删 tray-dump 的 criteria 切片 → 立刻红 exit 1。
+   顺手修掉 `config.js` 里过时的 `NAME_MIN/NAME_MAX` 注释（渲染层早无这份副本）。
+3. **③ 静默跳过守卫** → 新增 `debug/verify-suite-guard.js` + `tools/verify-suite-manifest.json`
+   （清单必须放 `tools/`：`.gitignore:38` 忽略 `debug/*.json`，放 debug 下新克隆会 require 失败）。
+   🔴 真陷阱：`verify-name-e2e.js` 名字叫 verify，实际只 spawn 应用写日志、**零断言 exit 0 恒绿**。
+   现在 92 个 verify-*.js 必须逐个在显式门禁清单（84）或 SKIP（8，每条写明理由）里；
+   门禁内脚本必须有失败出口；判定只看 `spawnSync.status/error/signal`，不 grep stdout。
+   `--self-test` 含"失败码+满屏 PASS 判红 / stdout 有 FAIL 但 exit 0 判绿 / 按子串过滤豁免"等负对照。
+   SKIP 的 8 条理由都基于 2026-12-18 全量实测与干净基线 `e578572` 对照
+   （`verify-g10-g12` 基线同样红；`verify-stats` 网速偶发 0、两边重跑均过 → flaky）。
+4. **④ 一键诊断包** → 新增 `tools/diagnose.js`：不启动应用、不联网、输出 zip
+   （启动检查 / 三条台账尾 / **脱敏 config** / 版本 / 磁盘 / nvidia-smi GPU），
+   **明确不收 chat-history.json / memory-facts.json 原文**。
+   `make-models-zip.js` 的 ZIP 写入器加 `require.main === module` 守卫后导出复用，CLI 行为未变
+   （正负对照重跑：正常 exit 0；误放 deepfish 进白名单 exit 1）。
+   `--self-test` 8 项全过，含"故意塞裸 key 必须被拦下"负对照；真机打包 8 条目、脱敏 4 处。
+
+**未越界**：OpenAmika 资产 / 渲染栈一行未碰；Fay / Duix 代码一行未抄；deepfish 启用状态未动。
+**未做**：概率门控只写设计笔记（`enhancement-backlog.md` 末尾），阈值无一手数据不拍脑袋。
+
+### 31.6 增量挖掘（2026-12-22，本地全仓 `eda5e63` / 2026-12-19）
+
+> 按用户立规把仓库完整克隆到本地（`_research/OpenAmika`，355 文件 / 199 py+md）做一手挖掘，
+> 不再逐文件 WebFetch。HEAD 比 §31 查的 12-13 新 6 天，提交信息
+> `Memory writer: off the endpoint that left OpenRouter, and no longer left to one provider`。
+> §31.2 四条已落地（见 §31.5），本节只记**此前未覆盖的新增量**。
+
+**① 记忆写盘的生产级门控与有限重试** —— `brain/f_memory.py:1-18, 43-68, 651-727`：
+- 头部自述生产规模 **4,000 jobs / 12,700 vectors / 218 MB snapshot**；运行时"无调度器、网络客户端、凭据"，
+  API dispatch / 计量 / schema 校验全由回调拥有，**失败或不确定即阻塞 job**。
+- `AUTO_RETRY_DEFAULTS = {max_attempts:3, backoff_s:[60,300,1200]}` + `TRANSIENT_ERROR` 白名单，且
+  `DISPATCH_STATES = {extracting, embedding}` —— **只在 provider dispatch 阶段失败才可能重试**；
+  校验 / 入库阶段失败必立刻阻塞（重复同一个确定性错误毫无意义）。
+- `persist_gate`（一轮对话在飞时不写 snapshot，最多延 `persist_delay_s=120s`）+ `settle()`：
+  **job 只在「持有它的那次写盘完成后」才标记 complete**；已完成 job 文件移进 `jobs/completed/`，
+  worker 与 status 只读 pending。
+- 对照我们：`memory.js` 原子写 + W64 `usage.js` 1500ms 延迟落盘 + `flush()` 已是同型；
+  我们是本地 JSON、无 provider 网络调用，**只借「瞬态才重试 / 确定性失败立刻阻塞」的纪律**，
+  不引重试队列复杂度。
+
+**② utterance commit once** —— `tests/test_commit_once.py:1-3`：stop 后重复提交已提交话语 → 回答两次；
+`force_stop` 只提交仍在进行中的，且 5 秒内同文本（小写、去标点空格）重复 commit 直接丢弃。
+→ 对照我们语音/打断路径的重复提交风险，记档待核（当前无一手复现，不臆断有 bug）。
+
+**③ 缓存命中率口径** —— `tests/test_cache_hit_rate.py:1-6`：只统计 provider **真的报了 cache 数值**的调用
+（OpenRouter `cached_tokens` / Anthropic `cache_read_input_tokens` / Gemini `cachedContentTokenCount`）；
+Ollama 与本地 embedder 不报 → 记 **"n/a"，绝不当成 0% miss 拉低均值**。
+→ 对症我们 W64 `usage.js` 按模型聚合的成本/用量面板：将来接不报缓存的 provider 时照此口径。
+
+**④ 诊断包的词汇级日志脱敏 + AST 守卫** —— `launch.py:2650-2652`、`tests/test_launch_diagnose_words.py:1-12`：
+诊断 zip 保留日志的时间 / 服务 / 事件，**去掉她说的话、别人写给她的话、发送者与频道名**；
+用 AST 扫所有日志调用点，新增日志行若写出样本话语而脱敏正则没覆盖即判红。
+→ **本轮已落地进 `tools/diagnose.js`**：一手核对 `topic-stream.js:94-100` 的 `topicsFromHistory`
+确实把对话原文写进 `proactive-topics.jsonl` 的 `text` 字段（最多 40 字），而我们 12-18 版只遮密钥、
+原文会随包出去。新增 `wordsOut()` 按字段名白名单（`text|utterance|reply|message|content|sentence`）
+替换成 `[WORDS_OMITTED]`，保留 `reason/head/status/source/at` 结构；坏行不再收正文；
+`--self-test` 15 项全过（含"原文不进包 / 结构保留 / 枚举不误伤 / 裸 key 负对照"）。
+`README.txt` 与 `meta.json` 同步写明口径。
+
+**⑤ 流式解析等价性** —— `tests/test_parity_deep.py:1-16`：把归档 deep 输出按随机分块（1–40 字）
+喂流式解析器，断言与规范解析器的文本 / 语气 / 音效逐字等价。
+→ 对照我们 `createStreamFilter` 三级清洗（规矩 22）的"绝不吞字"，是很好的回归形态。
+
+**⑥ 记档印证**：`docs/ARCHITECTURE.md` 的 post-speech clerk —— **她总是先说话，工具在她文本定稿后才跑**，
+与「安静陪伴」及 W48 决策 AI 的谨慎口径同构；`docs/proposals/tools-layer.md` 顶部自标
+`Status: superseded`（诚实标注过时设计、只留推理过程），可作我们文档维护的样板。
+
+**边界**：Amika 资产 / 渲染栈一行未碰；OpenAmika 代码一行未抄；只借纪律与本轮已落地的脱敏护栏。

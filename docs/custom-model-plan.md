@@ -569,3 +569,21 @@ psd2live / See-Through 整条生态都是围着半身长出来的，我们正好
 - **想再启用**：两处同改 —— 摘掉档案里的 `retired: true` ＋ `APPEARANCE_MODELS`
   加回 `{ id: 'whalegirl', label: '鲸鱼娘（自研）' }`。只改一处会出现
   「菜单能点但挂不上」或反过来。别处不用动（参数注册表一直在）。
+
+## 12.10 工作流已固化为 Skill（2026-12-17，用户拍板「做」）
+
+用户采纳 `shinshin86/mesh-avatar-studio` 的可借鉴点 ①：把可复用的工作流做成
+Agent Skill，让后续会话按同一套流程执行（见 `open-source-reference.md` §30）。
+
+- 落点（项目级，跨会话可用）：`.workbuddy/skills/custom-live2d-pipeline/`
+  —— `SKILL.md`（触发描述 + 6 步流程 + 红线）+ `references/{pipeline,runtime-adaptation,compliance}.md`
+  + `scripts/check-export.js`（导出目录幂等自检，含正负对照）。
+  ⚠️ 客户端两套项目级路径并存（系统约定 `.workbuddy/skills/`，官方 Skills 文档写
+  `.codebuddy/skills/`），故在 `.codebuddy/skills/` 放了一份**真实目录镜像**；
+  改技能时两处同步（`diff -rq` 验一致）。镜像不是 junction —— Node 发现器会把 junction 当 symlink。
+- 职责边界：本文仍是**事实源**（工具落位、踩坑、三档定义、验收标准）；
+  Skill 只固化「下次怎么做」与红线，不复制本文全部内容。事实冲突以本档案与源码为准。
+- 已验证：官方结构校验通过；`check-export.js --self-test` 正对照 12/12 绿、
+  负对照 4 条红（缺 HitAreas / moc3 v4 / exp3 错位）；对现存
+  `selfmade/export` 实跑 12/12 绿。
+- W35 的**模型本体仍未做**；固化的是流程资产，不等于角色已上线。

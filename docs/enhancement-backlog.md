@@ -156,7 +156,7 @@
 | W32 | ~~**档案自证**~~ **✅**：`verify-expressive` 去掉 8/16 硬卡；键集一致 + emoSpeed + param ID + 协议标签经本体/`emotionAlias` 可解析 | 降档前置 |
 | W33 | ~~**`emotionAlias`**~~ **✅**：档案字段 + `resolveEmotion` · `setEmotion` 入口解析；hiyori/whale 空表（齐全） | 防眉卡死 |
 | W34 | ~~**`mouthOpenMax`**~~ **✅**：档案声明（默认 1）· `setMouthOpen` 写参前夹 · live binding 随 `applyProfile` | 降档口腔 |
-| W35 | **半身模型档案 L0**（4 情绪 / 8~10 字段 / 无腿）+ 全 AI 链路 PoC（生图→See-Through→manifest→psd2live→Cubism 5） | `custom-model-plan.md` §11；**腿非刚需**（漫步=窗口位移，Walk 是自制的增强） |
+| W35 | **半身模型档案 L0**（4 情绪 / 8~10 字段 / 无腿）+ 全 AI 链路 PoC（生图→See-Through→manifest→psd2live→Cubism 5）；**工作流已固化成 Skill（2026-12-17，见 custom-model-plan.md §12.10），模型本体未做** | `custom-model-plan.md` §11；**腿非刚需**（漫步=窗口位移，Walk 是自制的增强） |
 | W36 | ~~气泡**避免窄高盒**：宽度多档自适应~~ **✅ 2026-10-28**：`WIDTH_STEPS=[272,320,368]`，`wantWidth(h,cur,avail)` 按 `h×1.2` 升档；🔴 **一次发言内单调不减**（加宽→变矮→不许收窄，否则流式打字时来回抖）；每句开头重置回 272；只卡**下限**不卡上限（短句横条是自然的）。真机：长回复 272→320（比例 1.33），落定后 700ms 不再变 | tiny-roommate「prefer landscape, avoid narrow tall boxes」；dsh-pet 把 1.65 调到 **1.20** |
 | W37 | ~~气泡位置**轻微有界随机化**（稳定散列，同句同位）+ **间距随高度**（矮近高远）~~ **✅ 2026-10-28**：±8px 确定性散列（每句一次、`place()` 不重算）+ `tipGap` 8→14 随高度插值；尾巴恒回正指人（`bubble:tail`） | tiny-roommate「bounded and subtle」「short closer, taller more breathing room」 |
 | W38 | ~~气泡**淡出动画** + 入场加 `scale` 展开~~ **✅ 2026-10-28**：出场 `bubble:fade`→`.fading` 160ms 后真 hide（与入场对称）；入场由主进程 `bubble:show` 驱动（常驻动画只有第一句有）+ `scale .96→1`；实测淡出中 alpha 132/255 | 现行为不对称；OpenAlice 留白正是为 scale 动画准备的 |
@@ -407,3 +407,18 @@
 | 2026-11-11 | **G23：短期记忆 → 长期记忆（一）历史保留配置开关**。按 §25 调研最优机制落地：`chat.history.contextKeep/saveKeep/loadKeep`（默认 20/300/100，原硬编码 16/80/40）。三处截断点全接配置：渲染层 `pet.js` 的 `sendMessage()` 上下文窗口、主进程 `history:load`/`history:save`。托盘新增「对话历史保留」子菜单（三档 radio）。⚠️ 规矩 4：默认温和值，进配置 + 托盘可调。回归 `verify-g23.js`（24 项 + 负对照：坏配置兜底不截到空） | 用户「短期记忆改成长期记忆」 |
 | 2026-11-11 | **G24：短期记忆 → 长期记忆（二）加强对话→事实沉淀**。按 §25：Mem0 抽取形态 + KokoroMemo「不乱记」闸门。HEURISTICS 扩充 4 条模板（零 token：不吃X / 对X过敏 / 讨厌X / 别在我面前提X）；SKIP_MARKERS 扩充（否认/反悔/假设/口头禅/自我否定不进长期记忆）。回归 `verify-g24.js`（24 项 + 负对照：SKIP_MARKERS 命中时全拒） | 用户「取长补短，按照最优的来」 |
 | 2026-11-20 | **W22 记忆 Markdown 工作区**（接 G23/G24「长期记忆按最优来」那条线，Coopanion 深挖标为最高价值项）。新增 `src/main/memory-workspace.js`（纯函数、零 IO）：`exportWorkspace(store)` 按 kind 映射到 PARTNER.md（name/boundary 常驻）/ partner/{pref,relation,other}.md / archive.md（墓碑+被取代+trace，只读不复活）；每行 `- [id] 正文（YYYY-MM-DD · 类别 · 清晰度）`，日期写具体日历日不写「今天」、id 作用户侧锚点。`parseWorkspace` 从元数据读类别（PARTNER.md 混 name/boundary，靠文件名会串类）、文件归属兜底、同 id 合并、archive 段跳过（含单文件粘贴时靠 `# 历史归档` 标题识别）。UI 接在 W2 记忆日记本：加「导出 Markdown」（选目录，写 5 份文件，多级目录 mkdir）与「导入 Markdown」（多选 .md，走 `upsertFacts`）——沿用对话框轮询旗标模式 + `busy` 锁防 dialog 期间重复触发。🔴 导入不改 store 格式、不绕规矩 8 原子写：改正文 = W49 换值留档流程。回归 `verify-w22.js` 29 项（含负对照：行首标记改坏 → 0 条）+ `verify-w22-e2e.js` 13 项（真跑 memory.js：原样导入幂等 / 改字后旧值留档新值在 / archive 导入 0 条）。真机 boot 无错、tray-dump 无错、记忆全套回归（w2/memory/phase2a/w49/w53/w56）全绿 | 用户「按照计划完善」 |
+| 2026-12-22 | **诊断包补「对话原文」脱敏**（OpenAmika §31.6 ④ 增量，一手全仓挖掘发现）。`tools/diagnose.js` 12-18 版只遮密钥，但 `topic-stream.js:94-100` 的 `topicsFromHistory` 把用户对话原文写进 `proactive-topics.jsonl` 的 `text` 字段（≤40 字），会随诊断包出去。新增 `wordsOut()` 按字段名白名单（`text/utterance/reply/message/content/sentence`）替换成 `[WORDS_OMITTED]`，保留 `reason/head/status/source/at` 等排障结构；无法解析的坏行不再收正文、只留 `unparsable line omitted` 事实。`README.txt` / `meta.json` / `system.txt` 同步写明口径；`--self-test` 15 项全过（含原文不进包 / 结构保留 / 枚举不误伤 / 裸 key 负对照） | 用户「OpenAmika 有没有值得借鉴」+「继续完成未完成任务」 |
+
+## 设计笔记（未排期）：概率门控自主行动（2026-12-18，jev-stage ①）
+
+来源：`open-source-reference.md` §29（jev-stage，MIT）。**只做设计笔记，不引入付费 API。**
+
+- 形态：一次决策的输入 = 当前情境特征（系统闲置、时段、最近互动、媒体播放、上次主动间隔）；
+  输出 = 「要不要自主冒泡」的离散动作 + 一个置信度。置信度**本地算**
+  （现有 `info-gain.js` / `mood.js` / `proactive-ledger.js` 的确定性信号已够用），
+  不调用任何外部付费分类服务。
+- 借鉴点只有两条：① 把"说不说"从定时轮询改成**带置信度的决策**；
+  ② 决策阈值是显式配置、可解释（哪条信号把分推过线要能记账）。
+- 落地前置：先给现有主动三道闸（quietHours / maxUnanswered / media）补一份"为什么没说"的账，
+  有真实分布之后才谈阈值。**阈值现在没有一手数据，禁止凭推演定值。**
+- 状态：设计笔记，未排期、未改产品代码。

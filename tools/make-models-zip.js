@@ -71,10 +71,32 @@ function dosDateTime(d) {
  *   · *.cmo3 / *.can3 —— Cubism 工程文件，官方没随示例数据提供，有也不该传 */
 const SKIP_RE = /(\.orig|\.bak|\.cmo3|\.can3)$/i;
 
+/* ---------------- 再分发白名单（provenance 纪律，2026-12-17）----------------
+ *
+ * 借鉴 jev-stage（MIT）的资产 provenance 做法：能不能再分发，是**独立的权限位**，
+ * 和"本地能不能用""能不能商用"互不推导。本地素材目录里有什么 ≠ 可以打包发给用户。
+ *
+ * 这里按**顶层模型目录**判定，只收白名单内的：
+ *   · hiyori  —— Live2D 官方示例，随包分发已在 README 版权节说明（禁改设计）
+ *   · whale   —— 鲸鱼娘，随包分发（自带 exp3 表情层）
+ * 明确排除（本地存在但**不许**进 models.zip）：
+ *   · deepfish —— 素材自带"禁止二次分发"，只本地自用、菜单可切（profile 头注释 +
+ *                 规矩 27）。放进分发包即违约，哪怕它当前 retired。
+ *   · selfmade —— 自有 IP 原型，尚未作为正式角色发布；不进公共分发包。
+ *
+ * 🔴 这是**默认拒绝**：将来往 src/assets/models/ 加新模型，必须来这里显式登记，
+ *    否则不会进包。别把它改成"排除黑名单"——那样新素材会默认泄漏进分发包。 */
+const REDISTRIBUTABLE = new Set(['hiyori', 'whale']);
+const LOCAL_ONLY = ['deepfish', 'selfmade'];
+
 function walk(dir, base, out) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     if (e.name.startsWith('.')) continue;
     const full = path.join(dir, e.name);
+    /* 顶层模型的目录名 = 相对 SRC 的第一段。只对这一层做白名单判定，
+     * 模型内部的 motions/ expressions/ 子目录一律放行。 */
+    const rel = path.relative(SRC, full).split(path.sep)[0];
+    if (e.isDirectory() && rel === e.name && !REDISTRIBUTABLE.has(e.name)) continue;
     if (e.isDirectory()) walk(full, base, out);
     else if (e.isFile() && !SKIP_RE.test(e.name)) {
       out.push({ full, name: path.relative(base, full).split(path.sep).join('/') });
@@ -170,7 +192,10 @@ function buildZip(entries) {
   return { buf: Buffer.concat(chunks, offset), entries: central };
 }
 
-/* ---------------- 主流程 ---------------- */
+/* ---------------- 主流程 ----------------
+ * 只有直接执行本文件才跑；被 require 时只导出 buildZip。
+ * tools/diagnose.js 复用同一个 ZIP 写入器，避免"同一份 zip 逻辑两处实现"。 */
+if (require.main === module) {
 
 if (!fs.existsSync(SRC)) {
   console.error(`找不到素材目录：${SRC}`);
@@ -224,11 +249,40 @@ if (missing.length) ok = false;
 const leaked = files.filter((f) => SKIP_RE.test(f.name)).map((f) => f.name);
 if (leaked.length) ok = false;
 
+/* 反向二：再分发白名单不许被突破（provenance 纪律）。zip 条目名形如
+ * `models/<顶层>/...`，取第二段判归属；任何一个不在 REDISTRIBUTABLE 里的
+ * 目录混进来都算失败 —— 尤其是 deepfish（素材禁止二次分发）。 */
+const topDirs = [...new Set(files.map((f) => f.name.split('/')[1]))].filter(Boolean).sort();
+const outOfWhitelist = topDirs.filter((d) => !REDISTRIBUTABLE.has(d));
+if (outOfWhitelist.length) ok = false;
+/* ⚠️ 只查 outOfWhitelist 不够：负对照实测——把 deepfish 误加进白名单后，
+ *    它从「越权」变成「合法」，上面那条断言全绿，而 66MB 禁止分发素材已进包。
+ *    所以再独立查一次**硬禁止清单**，它不读白名单、不受白名单改动影响。
+ *    这是真正的红线（素材自带"禁止二次分发"），白名单只是默认拒绝的执行手段。 */
+const FORBIDDEN = new Set(['deepfish']);
+const forbiddenIn = topDirs.filter((d) => FORBIDDEN.has(d));
+if (forbiddenIn.length) ok = false;
+
 const rawTotal = files.reduce((s, f) => s + fs.statSync(f.full).size, 0);
 console.log(`打包 ${files.length} 个文件 → ${OUT}`);
 console.log(`  原始体积 ${(rawTotal / 1048576).toFixed(2)} MB，压缩后 ${(check.length / 1048576).toFixed(2)} MB`);
 console.log(`  自检：签名 ${ok ? 'PK ✓' : '✗'}，中央目录条目数 ${nEntries}${nEntries === entries.length ? ' ✓' : ' ✗'}`);
+console.log(`  分发白名单：${[...REDISTRIBUTABLE].join('、')}（实际收入：${topDirs.join('、') || '无'}）`);
+const localPresent = LOCAL_ONLY.filter((d) => fs.existsSync(path.join(SRC, d)));
+if (localPresent.length) {
+  console.log(`  本地独有、已排除（不进分发包）：${localPresent.join('、')}`);
+}
 if (missing.length) console.error('  ✗ 缺少必备条目：' + missing.join('、'));
 if (leaked.length) console.error('  ✗ 混进了开发期中间产物：' + leaked.join('、'));
+if (outOfWhitelist.length) console.error('  ✗ 混进了不在再分发白名单的模型：' + outOfWhitelist.join('、'));
+if (forbiddenIn.length) console.error('  ✗ 混进了禁止二次分发的模型：' + forbiddenIn.join('、') + '（红线，与白名单无关）');
 if (!ok) { console.error('自检未通过'); process.exit(1); }
-if (!missing.length && !leaked.length) console.log('  自检：必备条目齐全 ✓，无中间产物泄漏 ✓');
+if (!missing.length && !leaked.length && !outOfWhitelist.length && !forbiddenIn.length) {
+  console.log('  自检：必备条目齐全 ✓，无中间产物泄漏 ✓，无越权分发 ✓，无禁止分发素材 ✓');
+}
+
+} // require.main === module
+
+/* diagnose.js 复用同一个写入器：ZIP 容器代码只保留这一份。 */
+module.exports = { buildZip };
+

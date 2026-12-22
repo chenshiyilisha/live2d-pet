@@ -119,6 +119,10 @@ const constSrc = [
    * 它要遍历 PERSONA_PARTS。PERSONA_PARTS 的 def 又用了 EMOTION_TAGS，
    * 两个都从源码切。 */
   sliceLineConst(cfgSrc, 'EMOTION_TAGS'),
+  /* 表情协议的「何时适用」判据（jev-stage 借鉴）：PERSONA_PARTS 的
+   * emotion.def 会拼它，漏切就是 EMOTION_TAG_CRITERIA is not defined，
+   * 菜单 dump 全红（与 skinLabel 同款坑，2026-12-17 补）。 */
+  sliceObjConst(cfgSrc, 'EMOTION_TAG_CRITERIA'),
   sliceArrConst(cfgSrc, 'PERSONA_PARTS'),
   /* 「人设」子菜单列的就是这张表（P1 六套预设，2026-10-30 加）。同样从源码切。 */
   sliceArrConst(cfgSrc, 'PERSONA_PRESETS'),

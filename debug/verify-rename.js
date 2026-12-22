@@ -45,6 +45,15 @@ const sliceArr = (name) => {
   if (tail < 0) throw new Error(`找不到 ${name} 的结尾`);
   return cfgSrc.slice(head, tail + 3);
 };
+/* 对象常量（多行 `const X = { ... };`）——EMOTION_TAG_CRITERIA 用它。
+ * 和 sliceArr 同款：只认源码，不手抄，脱节就报红。 */
+const sliceObj = (name) => {
+  const head = cfgSrc.indexOf(`const ${name} = {`);
+  if (head < 0) throw new Error(`找不到 ${name}`);
+  const tail = cfgSrc.indexOf('\n};', head);
+  if (tail < 0) throw new Error(`找不到 ${name} 的结尾`);
+  return cfgSrc.slice(head, tail + 3);
+};
 
 const sandbox = {};
 vm.createContext(sandbox);
@@ -52,6 +61,7 @@ vm.runInContext([
   sliceLine('DEFAULT_NAME'),
   sliceLine('NAME_LIMITS'),
   sliceLine('EMOTION_TAGS'),
+  sliceObj('EMOTION_TAG_CRITERIA'),
   sliceArr('PERSONA_PARTS'),
   sliceFn('resolveName'),
   sliceFn('personaPartDefaults'),
@@ -63,6 +73,7 @@ vm.runInContext([
    *    自己把它们挂到 globalThis 上 —— 否则 sandbox.DEFAULT_NAME 恒为
    *    undefined，断言会全部"失败"，而实际是被测代码没问题、测法错了。 */
   `globalThis.__exports = { DEFAULT_NAME, NAME_LIMITS, PERSONA_PARTS,
+     EMOTION_TAGS, EMOTION_TAG_CRITERIA,
      resolveName, personaPartDefaults, buildPersonaFromParts, hasCustomParts, resolvePersona };`
 ].join('\n'), sandbox);
 
@@ -81,6 +92,7 @@ const includes = (label, hay, needle) => ok(label, hay.includes(needle));
 
 const {
   resolveName, resolvePersona, DEFAULT_NAME, NAME_LIMITS, PERSONA_PARTS,
+  EMOTION_TAGS, EMOTION_TAG_CRITERIA,
   personaPartDefaults, buildPersonaFromParts, hasCustomParts
 } = sandbox.__exports;
 
@@ -217,6 +229,26 @@ includes('生效名同时刷托盘提示与窗口标题',
   mainSrc, 'tray?.setToolTip(shown)');
 includes('生效名同时刷托盘提示与窗口标题（setTitle）',
   mainSrc, 'mainWindow?.setTitle(shown)');
+
+console.log('\n=== [H] 表情协议 criteria（jev-stage 借鉴，2026-12-17）===');
+/* 裸标签名只能让模型猜；每个情绪配一句"何时适用"才能分清边界语句
+ * （客气道谢 vs 真心高兴）。两条硬约束：
+ *   ① criteria 键集 == EMOTION_TAGS —— 多一个是死键、少一个 def 里会拼出 undefined；
+ *   ② 这些判据**真的进了**默认 prompt —— 只定义不拼进去等于没做（同款教训见规矩 28）。 */
+{
+  const tagSet = [...EMOTION_TAGS].sort().join(',');
+  const criSet = Object.keys(EMOTION_TAG_CRITERIA).sort().join(',');
+  ok('criteria 键集 = EMOTION_TAGS（八个不重不漏）', criSet === tagSet);
+  ok('每条 criteria 都是非空中文判据',
+    Object.values(EMOTION_TAG_CRITERIA).every((s) => typeof s === 'string' && s.length >= 6));
+  const p = personaPartDefaults({});
+  const emoBlock = p.emotion || '';
+  ok('默认表情协议含「每个词什么时候用」引导语', emoBlock.includes('每个词什么时候用'));
+  ok('默认表情协议逐条拼进了 criteria（用 calm 那条验真）',
+    emoBlock.includes(`${EMOTION_TAGS[0]}：${EMOTION_TAG_CRITERIA[EMOTION_TAGS[0]]}`));
+  /* 负对照：协议里不能出现 "undefined"（少一个 criteria 时这里会红）。 */
+  ok('协议里没有 undefined（criteria 缺键会拼出来）', !emoBlock.includes('undefined'));
+}
 
 console.log(`\n结果：${pass} 通过，${fail} 失败`);
 process.exit(fail ? 1 : 0);

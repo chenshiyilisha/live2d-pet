@@ -40,9 +40,9 @@ const LIMITS = {
  * 下限 1 是「不许为空」—— 空名字会让托盘提示和窗口标题变成空白，
  * 看起来像程序坏了。
  *
- * ⚠️ 主进程和渲染层都要用这个区间：入口在托盘/右键菜单（主进程），
- *    但渲染层的气泡也可能要显示名字。改这里必须同步改 pet.js 里的
- *    NAME_MIN / NAME_MAX（与 SCALE_MIN/MAX 同样的成对约定）。 */
+ * 唯一真相就在这里：托盘/右键菜单的输入框 maxlength 直接读 NAME_LIMITS，
+ * 渲染层不再另存名字长度常量（旧的 pet.js NAME_MIN / NAME_MAX 已删除）。
+ * 别再把区间复制到别处 —— 副本没有断言守着就会悄悄漂移。 */
 const NAME_LIMITS = { min: 1, max: 12 };
 
 const DEFAULT_CONFIG = {
@@ -623,7 +623,28 @@ const DEFAULT_CONFIG = {
 
 // 情绪标签协议：让模型在回复末尾自带一个 [emo:xxx]，
 // 渲染层解析出来驱动 Live2D 表情，解析后会把标签从气泡文本里剥掉。
+//
+// ⚠️ 这行是 EMOTION_TAGS 的**唯一定义**，保持单行——verify-rename 的
+//    `sliceLine` / tray-dump 的 `sliceLineConst` 按 `^const NAME = .*;$` 整行切片，
+//    改成多行或改成引用别处都会让沙箱找不到它（红线见规矩 9）。要加说明的是下面的
+//    EMOTION_TAG_CRITERIA，别动这行。
 const EMOTION_TAGS = ['calm', 'happy', 'smile', 'think', 'shy', 'serious', 'surprised', 'sleepy'];
+
+/* 每个情绪的「何时适用」——借鉴 jev-stage（MIT）的 criteria 写法：
+ * 光给裸标签名（"excited"）模型只能猜；给一句"什么时候用它"的描述，
+ * 边界语句（客气道谢 vs 真心高兴）才分得开。键集必须与 EMOTION_TAGS 完全一致
+ * （少一个就少一句说明，多一个是死键）——verify-rename 加了 [H] 段逐键断言。
+ * 措辞是**判据**不是台词：告诉模型"这句该挑哪个"，不要写成要求它念出来的话。 */
+const EMOTION_TAG_CRITERIA = {
+  calm: '平静陈述、就事论事、没什么情绪起伏，或安静陪着',
+  happy: '明显开心，听到好消息、被逗乐、语气上扬',
+  smile: '温和的浅笑与善意，比 happy 收敛；道谢、轻松打趣、柔软的收尾',
+  think: '在琢磨、拿不准、认真思考或迟疑',
+  shy: '不好意思、被夸到、有点害臊或局促',
+  serious: '事情要紧、语气郑重、给出严肃判断或提醒',
+  surprised: '意外、没想到、吃了一惊',
+  sleepy: '犯困、没精神、快睡着了或刚睡醒'
+};
 
 /* 默认角色名 —— 就是**模型自己的名称**（`MODELS[MODEL_NAME].label`）。
  * 三处落点（托盘提示 / 窗口标题 / 人设自称）都读它。
@@ -707,6 +728,8 @@ const PERSONA_PARTS = [
     def: () => [
       '你有一张会动的脸，所以情绪要说出来。每次回复的最末尾，另起一行写上 [emo:xxx]，',
       `xxx 只能从这几个词里选一个：${EMOTION_TAGS.join(' / ')}。`,
+      '每个词什么时候用：',
+      ...EMOTION_TAGS.map((tag) => `- ${tag}：${EMOTION_TAG_CRITERIA[tag]}`),
       '这个词不会显示给主人看，只用来控制你的表情，按你这句话真实的语气挑就行。'
     ].join('\n')
   },
@@ -1013,6 +1036,7 @@ module.exports = {
   DEFAULT_CONFIG,
   DEFAULT_NAME,
   EMOTION_TAGS,
+  EMOTION_TAG_CRITERIA,
   PERSONA_PARTS,
   PERSONA_PRESETS,
   personaPresetById,
